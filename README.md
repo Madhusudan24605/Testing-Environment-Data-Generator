@@ -6,6 +6,8 @@ Testing environment data generator for the LAB University EV Powertrain Digital 
 
 ![EMDT Test Data Generator](Screenshot.png)
 
+![EMDT Test Data Generator](Screenshot1.png)
+
 ## Group members
 1. Yeganeh Maleki
 2. Madhusudan Regmi
