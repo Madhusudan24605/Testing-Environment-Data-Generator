@@ -1,186 +1,158 @@
 # Testing-Environment-Data-Generator
 
-Testing environment data generator for the LAB University EV Powertrain Digital Twin project. A Python tool generating realistic simulated EV data — battery, charging, powertrain, grid, and trip data — so other teams can build and test without needing real hardware.
+Testing environment data generator for the LAB University EV Powertrain Digital Twin project. A Python tool that generates realistic simulated EV data (battery, charging, powertrain, grid and trip data) so other teams can build and test without needing real hardware.
+
+**Current version:** 2.6.0 · **Last updated:** 6 December 2026
+
+![EMDT Test Data Generator](screenshot.png)
 
 ## Group members
 1. Yeganeh Maleki
 2. Madhusudan Regmi
 
+## Project context
+This is Group 1 of the Electric Mobility Digital Twin project, a collaboration between LAB University of Applied Sciences, LUT University, Kempower and Lahtigem. Our assignment is a Python-based testing environment with a data generator for EV powertrain simulation. Other groups (for example visualization and predictive modeling) can use our data to build dashboards and models before real hardware or real vehicle data is available.
+
 ## What it does
-This app generates realistic fake EV data for six categories, so other groups in the project can build dashboards, models, and analytics before real hardware or real vehicle data is available:
-- Battery Sensor data
-- Charging Session data
-- Powertrain & Motor data
-- Grid & Energy data
-- Vehicle Trip data
-- Kempower Station Session data
+The app generates timestamped test data for six categories and shows it in a table, with live statistics and a GPS map:
+
+| Data type | What it simulates |
+|---|---|
+| Battery Sensor | Battery readings of a Polestar 4 (capacity, current, vehicle status and more) |
+| Charging Session | A charging session: location, charger type, start and end charge, energy, duration, cost |
+| Powertrain & Motor | Speed, motor RPM, torque, motor and inverter temperature, efficiency, regenerative braking, drive mode |
+| Grid & Energy | Regional power grid snapshot for Lahti and Päijät-Häme: load, solar, wind, EV load, renewable share |
+| Vehicle Trip | A trip with start and end point, distance, duration, average speed, energy, regenerated energy, CO₂ saved, route type |
+| Kempower Station Session | A charging session at one of 12 Kempower sites in Finland: station, charger model, power, charge, energy, duration, cost |
+
+Data can be exported as **CSV, JSON, SQL or SQLite**.
 
-Data can be exported as CSV, JSON, SQL, or SQLite.
-
-## Requirements
-- Python 3.x
-- No extra installs needed beyond Python itself (the app uses Python's built-in libraries, including Tkinter for the interface)
-
-
-## ✅ Issues We Found and Fixed
-
-### 1. Record generation was capped at 1,000 for no real reason
-
-**What we found**
-The tool had a hardcoded limit of 1,000 records per run, with no clear reasoning behind why 1,000 specifically was chosen.
-
-**Why this mattered**
-Our tool's whole purpose is to supply test data for other groups — visualization, predictive modeling, and the wider powertrain/analytics group. If any of them needed more data, our cap would have blocked them with no way around it except editing the code themselves.
-
-**What we did**
-Raised the limit to 10,000. This is a single value that controls both the UI's input limit and the generation loop's upper bound.
-
-**Verified**
-Tested by generating 10,000 records multiple times — worked every time, zero errors, under a second.
-
----
-
-### 2. Record IDs could accidentally duplicate
-
-**What we found**
-Every charging session, trip, and Kempower session gets an ID (like CHG-1234). These used to be random numbers, which meant two different records could end up with the exact same ID, especially once we started generating more records.
-
-**Why this mattered**
-Duplicate IDs are a real data integrity problem for anyone referencing records by ID.
-
-**What we did**
-IDs now count up in order (CHG-0001, CHG-0002, ...) instead of being random, guaranteeing every one is unique.
-
-**Verified**
-Generated 10,000 records of each type and checked for duplicates — found none.
-
----
-
-### 3. Trip distance, speed, and duration didn't match each other
-
-**What we found**
-These three values used to each be picked completely independently. That meant the data could describe something physically impossible, like a 600 km trip that supposedly took 5 minutes.
-
-**Why this mattered**
-Data that's physically impossible is misleading for any group trying to build or test a model on top of it.
-
-**What we did**
-Duration is now calculated as distance ÷ speed, so the numbers always agree.
-
-**Verified**
-Checked on 5,000 generated trips — matched in every single case.
-
----
-
-### 4. Named charging stations appeared in random locations
-
-**What we found**
-Stations like "Lahti Supercharger" used to get a fully random GPS point anywhere in Finland. 459 of 496 "Lahti Supercharger" rows were more than 50 km from the real city.
-
-**Why this mattered**
-A station named after a real place showing up hundreds of kilometers away makes the data look fake and breaks map visualizations.
-
-**What we did**
-Each named location now has a real anchor coordinate, with the generated point placed about ±1 km around it.
-
-**Verified**
-0 of 2,540 Lahti rows tested were farther than 3 km from the real city, after the fix.
-
----
-
-### 5. The map slowed down with large amounts of data
-
-**What we found**
-Drawing every single point on the map (all 10,000 at once) made zooming and panning slow and laggy.
-
-**Why this mattered**
-Once we raised the record limit, the map needed to stay usable at that size.
-
-**What we did**
-The map now draws a smart sample of points for display. The table, statistics panel, and every exported file still contain every single record — nothing is lost, just drawn more efficiently.
-
----
-
-### 6. Documentation was missing
-
-**What we did**
-Added a proper README explaining what the tool does, how to run it, its data types, current settings, and known limitations — written for anyone opening the repository for the first time.
-
----
-
-## 🔄 Issues We're Currently Fixing
-
-### 7. Powertrain Data — Speed, Motor RPM, and Torque Are Not Physically Connected
-
-**What we found**
-While reviewing generated Powertrain & Motor records, we noticed the values didn't make physical sense together. The tool picks `speed_kmh`, `motor_rpm`, and `torque_nm` completely separately — each one is just an independent random number. In a real electric vehicle, these are connected: if a car is going fast, the motor is spinning fast too, and torque changes depending on how fast the motor is spinning. We found records showing a car moving very slowly while the motor was spinning at almost maximum RPM — a combination that could never actually happen in a real car.
-
-**Why this matters**
-This data is meant to help other groups build and test real models. If the underlying physics is wrong, anything built on top of it inherits that wrongness.
-
-**What we're doing**
-A separate version of the code now calculates motor RPM from speed using the car's actual wheel size and gear ratio, and calculates torque from a realistic motor torque curve instead of random numbers.
-
-**Current status**
-This work is real and already built, but it lives in a separate, unmerged version of the code. It still needs to be combined into one final file and re-tested.
-
----
-
-### 8. Haven't tested the full app at large scale yet
-
-**What we found**
-The logic behind the fixes above has been tested and verified in the code directly. What hasn't been tested is actually running the full app with 10,000 records loaded at once.
-
-**Why this matters**
-Something could still break only at full scale — slow table rendering, map lag, or export issues — that smaller tests wouldn't catch.
-
-**What we're doing**
-Still need to check the table, the map, and all four export formats (CSV, JSON, SQL, SQLite) work correctly with the full 10,000 records loaded.
-
----
-
-## 📋 What's Next
-
-### 9. Charging energy and battery limit mismatches
-
-**What we found**
-About 40% of generated charging records show an energy amount that doesn't line up with the battery's actual charge increase. Separately, about 15% of generated trips (745 of 5,000 tested) require more energy than the largest available battery actually has.
-
-**Why this matters**
-Both are the same category of problem as the powertrain physics issue — numbers that don't physically agree with each other.
-
-**What's needed**
-Calculate charging energy from the battery's actual charge change, and cap trip energy so it never exceeds what's physically possible.
-
----
-
-### 10. Random GPS points can land outside Finland
-
-**What we found**
-Random location points are currently chosen from a rectangle drawn around Finland, which includes areas that aren't actually Finland — sea, parts of Sweden, Russia, Norway.
-
-**What's needed**
-Check generated points against Finland's real shape, not just a rectangular box.
-
----
-
-### 11. No automated tests exist
-
-**What we found**
-All verification so far has been done manually — generating data and checking it by hand.
-
-**Why this matters**
-Manual checking relies on someone remembering to do it, and won't automatically catch a regression next time the code changes.
-
-**What's needed**
-Build automated tests that check these things on their own.
-
----
-
-### 12. Considering a real map view instead of the current outline
-
-**What we found**
-The current GPS map is a simplified, hand-drawn outline of Finland — functional, but not visually polished.
-
-**What we're considering**
-Switching to a real map (like Google Maps) for a more professional look during demos. Decided to hold off for now — it would require internet and an API key, breaking the app's current offline capability, plus real engineering work to embed in our framework. Nothing has been built yet, this is still just research.
+## Getting started
+
+**Requirements**
+- Python 3.10 or newer recommended (tested on Python 3.13, Windows)
+- Tkinter (included with the normal Python installer)
+- Two optional packages:
+  - `tkintermapview`: needed for the Online map tab
+  - `pillow`: needed to show the banner picture
+
+```
+pip install tkintermapview pillow
+```
+
+**Run**
+
+Keep `main.py` and `ev_banner.png` in the same folder, open a terminal in that folder and run:
+
+```
+python main.py
+```
+
+If `tkintermapview` is not installed, the Online tab shows an install hint and everything else still works. If `ev_banner.png` is missing, a plain text bar is shown instead of the banner.
+
+## How to use
+1. Choose a **Data Type**.
+2. Set **Records** (1 to 10,000) and **Interval(s)**, the number of seconds between timestamps.
+3. Optionally enter a **Seed** to repeat the same random values. The timestamps are not fixed by the seed yet (see Known limitations).
+4. Click **Generate**. The table, the statistics panel and both maps update.
+5. Other buttons: **Manual** (add a record by hand), **Copy Row**, **Delete Row**, **Clear**.
+6. Export with **CSV**, **JSON**, **SQL** or **SQLite**.
+
+## Maps
+The app has two map tabs under the table. Selecting a table row highlights it on both.
+
+- **Schematic**: an offline, simplified outline of Finland. It always works, needs no internet, and draws a sample of the points (every n-th record) so zooming and panning stay smooth with large datasets.
+- **Online**: a real map with OpenStreetMap tiles (library: `tkintermapview`). It needs internet and draws at most 300 points at a time. A **Tiles: Google** button switches to Google tiles. Google does not officially allow its tile addresses outside its own Maps APIs, so use this for a quick demo only. **Open in Google Maps** opens the selected point or trip route in the browser.
+
+The table, the statistics and every export always contain all records. Only the drawing on the maps is sampled.
+
+## What we found and fixed
+
+### 1. Record generation was capped at 1,000
+**Problem:** The limit was a hardcoded 1,000 with no reasoning behind it. Other groups, especially predictive modeling, may need larger datasets.
+**Fix:** The limit is now 10,000. One setting (`AppConfig.max_records`) controls both the Records box and the check in the generation loop.
+**Verified:** 10,000 records were generated several times with no errors, in about 70 to 200 ms (group test, 11 October 2026). The full window with 10,000 rows has not been tested yet.
+
+### 2. Record IDs could duplicate
+**Problem:** Session and trip IDs were random four-digit numbers (only 9,000 possible values), so duplicates were certain at 10,000 records.
+**Fix:** IDs now count up (`CHG-0001`, `TRIP-0001`, `KMP-00001`). The counters restart at each Generate, so the same seed gives the same IDs.
+**Verified:** 10,000 records of each of the three types had all-unique IDs.
+
+### 3. Trip duration did not match distance and speed
+**Problem:** Distance, average speed and duration were independent random numbers, so a trip could be 600 km in 5 minutes.
+**Fix:** Duration is now distance ÷ average speed.
+**Verified:** 5,000 generated trips matched in every case.
+
+### 4. Named charging stations had random locations
+**Problem:** "Lahti" and "Helsinki" charging rows got a random GPS point anywhere in Finland. 459 of 496 Lahti rows were more than 50 km from Lahti.
+**Fix:** Each named location has an anchor coordinate and the point is placed within about 1 km of it. "Home Charger" and "Shopping Mall" still use a random point because they are not one specific place.
+**Verified:** 0 of 2,540 Lahti and Helsinki rows were farther than 3 km from their city.
+
+### 5. Charging energy did not match the battery charge change
+**Problem:** Energy was an independent random number, so a session from 30% to 60% charge could log 70 kWh. In a 5,000-row sample about 40% of rows were off by more than 20 kWh.
+**Fix:** Energy is now (end charge − start charge) ÷ 100 × battery capacity, for both Charging Session and Kempower Station Session. In Charging Session, duration and cost follow from the energy.
+**Verified:** In our check of 5,000 generated charging sessions, the energy matched the charge change in every row (to rounding).
+
+### 6. Battery current did not match the vehicle status
+**Problem:** Current and status were chosen separately, so a "Charging" record could have a positive (discharging) current.
+**Fix:** The status is chosen first, then the current: Charging −200 to −5 A, Driving 5 to 200 A, Idle or Standby −2 to 2 A. Negative current for charging is our convention, not a standard.
+
+### 7. Vehicle specifications
+**Problem:** The generator used Tesla Model 3 numbers.
+**Fix:** The vehicle is now the Polestar 4. Values taken from the Polestar 4 specifications page on polestar.com (as cited in the code): battery 100 kWh, top speed 200 km/h, maximum torque 686 Nm (dual motor), maximum DC charging 200 kW, AC charging 11 kW, consumption 17.8 to 21.6 kWh/100 km (WLTP). Charging, battery and trip data all use these values.
+
+### 8. Manual entry accepted bad input
+**Problem:** `nan` and `inf` passed validation (every comparison with `nan` is false), and the form pre-filled from the last row, so saving it unchanged created a duplicate ID.
+**Fix:** `nan` and `inf` are rejected with a clear error, and the form assigns the next free ID.
+
+### 9. Statistics were hard to read
+**Problem:** Values showed as `1.5e+05` and `45` instead of `150,000` and `45.3`.
+**Fix:** 1,000 and above: thousands separator, no decimals. 100 to 999: one decimal. Below 100: up to two decimals, trailing zeros removed.
+
+### 10. Online map (version 2.6.0)
+**Problem:** The schematic map is a simplified outline, not a real map.
+**What we researched:** We compared Google Maps with a lighter option.
+
+| | Google Maps | tkintermapview with OpenStreetMap |
+|---|---|---|
+| Looks | Polished and familiar, real roads and terrain | Real map, plain style |
+| Internet | Required | Required |
+| API key / billing | Key needed, tied to a Google Cloud billing account | None |
+| Tkinter support | Not native, needs an embedded browser component | A Tkinter widget, easy to add |
+| Risk | An API key in a public repo can be abused | Respect the OpenStreetMap tile usage policy |
+
+**Decision:** We chose `tkintermapview` with OpenStreetMap. It adds a real map without a key or billing and keeps the offline Schematic tab as a fallback.
+
+### 11. Housekeeping
+The version number now follows `__version__` everywhere (file header, SQL export header), an unused variable was removed and a misleading map comment was corrected.
+
+## Known limitations
+- **Trip energy can exceed the battery.** Distance is random up to 600 km and energy is distance × consumption, so a trip can need up to about 130 kWh. About 15% of trips need more than the 100 kWh battery holds.
+- **Trip distance is not tied to the GPS points.** Start and end are independent random points in Finland, so the straight-line distance between them rarely equals `distance_km`.
+- **Speed, motor RPM and torque are independent random numbers**, so a record can show a slow car with a motor near maximum RPM. A physics-based version exists separately and is not merged yet (see Future improvements).
+- **Random GPS points come from a rectangle around Finland**, so some fall in the sea or in neighbouring countries.
+- **A seed does not fix `timestamp`.** It uses the current time, so repeat runs differ in that column.
+- **Export and Delete Row stay clickable while data is generating.** Only Generate, Manual and Clear are locked, so clicking them mid-generation could leave the table half updated.
+- **Kempower station details are approximate** and have not been checked against official sources.
+- **The data is synthetic.** Most fields are random and independent, and records do not form a continuous time series for one vehicle.
+- **The Online map needs internet** and the `tkintermapview` package.
+- **No automated tests yet.** All checks so far were done by hand.
+- **Not yet tested:** the full window with 10,000 records (table fill time, map zoom and pan, all four exports).
+## Future improvements
+- Merge the physics-based powertrain version: motor RPM from speed using wheel size and gear ratio (RPM = speed ÷ wheel circumference × gear ratio) and torque from a motor torque curve instead of random numbers.
+- Limit trip distance so trip energy never exceeds the battery, and tie it to the start and end points.
+- Check random GPS points against Finland's real border instead of a rectangle.
+- Make the seed also fix timestamps, and lock Export and Delete Row while generating.
+- Verify Kempower station details against official sources.
+- Test the full app with 10,000 records.
+- Add automated tests for the generators and validators.
+- Generate per-vehicle time series with continuously changing charge, speed and position.
+
+## References
+- Polestar 4 specifications: polestar.com, Polestar 4 SUV specifications page (cited in the source code)
+- OpenStreetMap: https://www.openstreetmap.org
+- OpenStreetMap tile usage policy: https://operations.osmfoundation.org/policies/tiles/
+- TkinterMapView (`tkintermapview`): https://github.com/TomSchimansky/TkinterMapView
+- Google Maps Platform Terms of Service: https://cloud.google.com/maps-platform/terms
+- Python `tkinter`: https://docs.python.org/3/library/tkinter.html
+- Python `threading` and `queue` (used for background generation): https://docs.python.org/3/library/threading.html
