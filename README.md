@@ -4,7 +4,7 @@ Testing environment data generator for the LAB University EV Powertrain Digital 
 
 **Current version:** 2.6.0 · **Last updated:** 6 December 2026
 
-![EMDT Test Data Generator](screenshot.png)
+![EMDT Test Data Generator](Screenshot.png)
 
 ## Group members
 1. Yeganeh Maleki
