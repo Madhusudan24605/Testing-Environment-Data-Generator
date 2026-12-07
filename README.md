@@ -4,7 +4,12 @@ Testing environment data generator for the LAB University EV Powertrain Digital 
 
 **Current version:** 2.6.0 · **Last updated:** 6 December 2026
 
+Schematic map (offline):
+
 ![EMDT Test Data Generator](Screenshot.png)
+
+
+Online map (OpenStreetMap):
 
 ![EMDT Test Data Generator](Screenshot1.png)
 
