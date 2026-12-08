@@ -14,8 +14,8 @@ Online map (OpenStreetMap):
 ![EMDT Test Data Generator](Screenshot1.png)
 
 ## Group members
-1. Yeganeh Maleki
-2. Madhusudan Regmi
+1. Yeganeh Maleki (Backend)
+2. Madhusudan Regmi (Research, handeling backlog & Readme)
 
 ## Project context
 This is Group 1 of the Electric Mobility Digital Twin project, a collaboration between LAB University of Applied Sciences, LUT University, Kempower and Lahtigem. Our assignment is a Python-based testing environment with a data generator for EV powertrain simulation. Other groups (for example visualization and predictive modeling) can use our data to build dashboards and models before real hardware or real vehicle data is available.
