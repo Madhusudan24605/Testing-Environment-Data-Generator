@@ -155,11 +155,3 @@ The version number now follows `__version__` everywhere (file header, SQL export
 - Add automated tests for the generators and validators.
 - Generate per-vehicle time series with continuously changing charge, speed and position.
 
-## References
-- Polestar 4 specifications: polestar.com, Polestar 4 SUV specifications page (cited in the source code)
-- OpenStreetMap: https://www.openstreetmap.org
-- OpenStreetMap tile usage policy: https://operations.osmfoundation.org/policies/tiles/
-- TkinterMapView (`tkintermapview`): https://github.com/TomSchimansky/TkinterMapView
-- Google Maps Platform Terms of Service: https://cloud.google.com/maps-platform/terms
-- Python `tkinter`: https://docs.python.org/3/library/tkinter.html
-- Python `threading` and `queue` (used for background generation): https://docs.python.org/3/library/threading.html
