@@ -2,7 +2,7 @@
 
 Testing environment data generator for the LAB University EV Powertrain Digital Twin project. A Python tool that generates realistic simulated EV data (battery, charging, powertrain, grid and trip data) so other teams can build and test without needing real hardware.
 
-**Current version:** 2.6.0 · **Last updated:** 8 December 2026
+**Current version:** 2.6.0 · **Last updated:** 6 December 2026
 
 Schematic map (offline):
 
