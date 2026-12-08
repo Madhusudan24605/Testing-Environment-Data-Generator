@@ -97,11 +97,34 @@ The table, the statistics and every export always contain all records. Only the 
 
 ### 5. Charging energy did not match the battery charge change
 **Problem:** Energy was an independent random number, so a session from 30% to 60% charge could log 70 kWh. In a 5,000-row sample about 40% of rows were off by more than 20 kWh.
+What it means: When a car charges, the battery goes from some start % to some end %. The energy added (in kWh) must match that change.
+The problem: The energy was just a random number, unrelated to the start and end charge.
+•	Example: The car starts at 30% and ends at 60%. That is 30% of a 100 kWh battery, so about 30 kWh. But the old generator could write 70 kWh, which is impossible.
+•	We tested 5,000 rows. About 40% were off by more than 20 kWh.
+The fix: We calculate the energy from the charge change:
+energy = (end % − start %) ÷ 100 × battery size (100 kWh)
+•	Example: (60 − 30) ÷ 100 × 100 = 30 kWh.
+•	This now applies to both Charging Session and Kempower Station Session.
+•	In Charging Session, the duration and the cost are also calculated from the energy. More energy means a longer time and a higher cost, which is what you'd expect.
+How we checked: We generated 5,000 charging sessions and tested every row. The energy matched the charge change in all of them, apart from rounding.
+Note > "Before, energy was random. Now it follows the battery. If the charge goes up by 30%, the energy is 30 kWh."
+
 **Fix:** Energy is now (end charge − start charge) ÷ 100 × battery capacity, for both Charging Session and Kempower Station Session. In Charging Session, duration and cost follow from the energy.
 **Verified:** In our check of 5,000 generated charging sessions, the energy matched the charge change in every row (to rounding).
 
 ### 6. Battery current did not match the vehicle status
 **Problem:** Current and status were chosen separately, so a "Charging" record could have a positive (discharging) current.
+What it means: The battery data has two linked fields:
+•	Status: what the car is doing (Charging, Driving, Idle, Standby)
+•	Current (amps): the flow of electricity in or out of the battery
+Status and current were picked separately. So a record could say "Charging" but show a current as if the car were driving. That doesn't make sense.
+The fix: We now pick the status first, then choose a current that fits it:
+Status	Current range	Meaning
+Charging	−200 to −5 A	electricity flows into the battery
+Driving	5 to 200 A	electricity flows out of the battery
+Idle or Standby	−2 to 2 A	almost nothing flows
+Important detail: Charging uses negative numbers. That is our own convention. Some systems do it the other way round, and there is no single standard. Say this if asked, so nobody thinks we claim it's the official rule.
+
 **Fix:** The status is chosen first, then the current: Charging −200 to −5 A, Driving 5 to 200 A, Idle or Standby −2 to 2 A. Negative current for charging is our convention, not a standard.
 
 ### 7. Vehicle specifications
@@ -114,6 +137,14 @@ The table, the statistics and every export always contain all records. Only the 
 
 ### 9. Statistics were hard to read
 **Problem:** Values showed as `1.5e+05` and `45` instead of `150,000` and `45.3`.
+The problem: Numbers were shown in raw computer style.
+•	Example: 150000 showed as 1.5e+05, and 45.3 showed as 45. A reader has to decode the first one, and the second loses information.
+The fix: We made simple display rules:
+Size of number	How it is shown	Example
+1,000 and above	thousands separator, no decimals	150,000
+100 to 999	one decimal	355.7
+below 100	up to 2 decimals, no trailing zeros	45.3
+
 **Fix:** 1,000 and above: thousands separator, no decimals. 100 to 999: one decimal. Below 100: up to two decimals, trailing zeros removed.
 
 ### 10. Online map (version 2.6.0)
