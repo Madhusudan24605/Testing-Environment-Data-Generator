@@ -2,23 +2,49 @@
 
 Testing environment data generator for the LAB University EV Powertrain Digital Twin project. A Python tool that generates realistic simulated EV data (battery, charging, powertrain, grid and trip data) so other teams can build and test without needing real hardware.
 
-**Current version:** 2.6.0 · **Last updated:** 6 December 2026
+**Current version:** 2.6.0 · **Last updated:** 8 December 2026
 
 Schematic map (offline):
 
-![EMDT Test Data Generator](Screenshot.png)
-
+![EMDT Schematic map](Screenshot.png)
 
 Online map (OpenStreetMap):
 
-![EMDT Test Data Generator](Screenshot1.png)
+![EMDT Online map](Screenshot1.png)
 
 ## Group members
-1. Yeganeh Maleki (Backend & data checking)
-2. Madhusudan Regmi (Research, data checking, handeling backlog & Readme)
+1. Yeganeh Maleki: backend code and data checking
+2. Madhusudan Regmi: research, data checking, project backlog and README
 
 ## Project context
 This is Group 1 of the Electric Mobility Digital Twin project, a collaboration between LAB University of Applied Sciences, LUT University, Kempower and Lahtigem. Our assignment is a Python-based testing environment with a data generator for EV powertrain simulation. Other groups (for example visualization and predictive modeling) can use our data to build dashboards and models before real hardware or real vehicle data is available.
+
+## Our contribution
+We started from version 2.5.0 of the generator. We tested it, found data that did not make sense, fixed it, and released version 2.6.0.
+
+| | What we did |
+|---|---|
+| **Yeganeh Maleki** | Wrote and changed the code (backend), and checked the generated data. |
+| **Madhusudan Regmi** | Researched the problems and the options (for example the map comparison), checked the data, kept the project backlog and wrote this README. |
+
+Every item in "What we found and fixed" below is also a finished card on our GitHub Project board (Group 1, Testing Environment Data Generator).
+
+| Change | Board card |
+|---|---|
+| 1. Record limit raised to 10,000 | #11 |
+| 2. Duplicate IDs fixed | #12 |
+| 3. Trip duration matches distance and speed | #35 |
+| 4. Charging station locations are real | #36 |
+| Maps stay smooth with large data (see Maps) | #37 |
+| 5. Charging and Kempower energy follow the charge change | #38 |
+| 6. Battery current matches vehicle status | #39 |
+| 7. Polestar 4 specifications | #40 |
+| 10. Online map | #41 |
+| 8. Invalid numbers blocked in manual entry | #42 |
+| 8. Manual entry gets unique IDs | #43 |
+| 9. Statistics easier to read | #44 |
+| 11. Housekeeping | #45 |
+| README added | #46 |
 
 ## What it does
 The app generates timestamped test data for six categories and shows it in a table, with live statistics and a GPS map:
@@ -75,80 +101,121 @@ The table, the statistics and every export always contain all records. Only the 
 
 ## What we found and fixed
 
+The examples below come from real runs of the current code (version 2.6.0).
+
 ### 1. Record generation was capped at 1,000
+
 **Problem:** The limit was a hardcoded 1,000 with no reasoning behind it. Other groups, especially predictive modeling, may need larger datasets.
-**Fix:** The limit is now 10,000. One setting (`AppConfig.max_records`) controls both the Records box and the check in the generation loop.
+
+**Fix:** The limit is now 10,000. One setting (`AppConfig.max_records`) controls both the Records box and the check in the generation loop, so the two cannot disagree.
+
 **Verified:** 10,000 records were generated several times with no errors, in about 70 to 200 ms (group test, 11 October 2026). The full window with 10,000 rows has not been tested yet.
 
 ### 2. Record IDs could duplicate
-**Problem:** Session and trip IDs were random four-digit numbers (only 9,000 possible values), so duplicates were certain at 10,000 records.
-**Fix:** IDs now count up (`CHG-0001`, `TRIP-0001`, `KMP-00001`). The counters restart at each Generate, so the same seed gives the same IDs.
+
+**Problem:** Session and trip IDs were random four-digit numbers. There are only 9,000 four-digit numbers (1000 to 9999), so with 10,000 records at least 1,000 IDs must repeat.
+
+**Fix:** IDs now count up and restart at each Generate, so the same seed gives the same IDs.
+
+**Example:** `CHG-0001`, `CHG-0002`, `CHG-0003`, ... then `TRIP-0001` and `KMP-00001` for the other types.
+
 **Verified:** 10,000 records of each of the three types had all-unique IDs.
 
 ### 3. Trip duration did not match distance and speed
-**Problem:** Distance, average speed and duration were independent random numbers, so a trip could be 600 km in 5 minutes.
-**Fix:** Duration is now distance ÷ average speed.
+
+**Problem:** Distance, average speed and duration were independent random numbers, so a trip could be 600 km in 5 minutes. That would mean a speed of 7,200 km/h.
+
+**Fix:** Duration is now calculated: duration = distance ÷ average speed.
+
+**Example (from a run):** `TRIP-0001` has distance 195.0 km and average speed 91.6 km/h.  
+195.0 ÷ 91.6 = 2.13 hours = 127.7 minutes, and the record shows duration 128 min.
+
 **Verified:** 5,000 generated trips matched in every case.
 
 ### 4. Named charging stations had random locations
+
 **Problem:** "Lahti" and "Helsinki" charging rows got a random GPS point anywhere in Finland. 459 of 496 Lahti rows were more than 50 km from Lahti.
+
 **Fix:** Each named location has an anchor coordinate and the point is placed within about 1 km of it. "Home Charger" and "Shopping Mall" still use a random point because they are not one specific place.
+
+**Example (from a run):** "Lahti Fast Charger" got latitude 60.9846 and longitude 25.6591, which is inside Lahti. Before the fix, 459 of 496 Lahti rows were more than 50 km away.
+
 **Verified:** 0 of 2,540 Lahti and Helsinki rows were farther than 3 km from their city.
 
 ### 5. Charging energy did not match the battery charge change
-**Problem:** Energy was an independent random number, so a session from 30% to 60% charge could log 70 kWh. In a 5,000-row sample about 40% of rows were off by more than 20 kWh.
-What it means: When a car charges, the battery goes from some start % to some end %. The energy added (in kWh) must match that change.
-The problem: The energy was just a random number, unrelated to the start and end charge.
-•	Example: The car starts at 30% and ends at 60%. That is 30% of a 100 kWh battery, so about 30 kWh. But the old generator could write 70 kWh, which is impossible.
-•	We tested 5,000 rows. About 40% were off by more than 20 kWh.
-The fix: We calculate the energy from the charge change:
-energy = (end % − start %) ÷ 100 × battery size (100 kWh)
-•	Example: (60 − 30) ÷ 100 × 100 = 30 kWh.
-•	This now applies to both Charging Session and Kempower Station Session.
-•	In Charging Session, the duration and the cost are also calculated from the energy. More energy means a longer time and a higher cost, which is what you'd expect.
-How we checked: We generated 5,000 charging sessions and tested every row. The energy matched the charge change in all of them, apart from rounding.
-Note > "Before, energy was random. Now it follows the battery. If the charge goes up by 30%, the energy is 30 kWh."
 
-**Fix:** Energy is now (end charge − start charge) ÷ 100 × battery capacity, for both Charging Session and Kempower Station Session. In Charging Session, duration and cost follow from the energy.
+**Problem:** Energy was an independent random number, so a session from 30% to 60% charge could log 70 kWh. In a 5,000-row sample about 40% of rows were off by more than 20 kWh.
+
+**Fix:** Energy is now calculated from the charge change, for both Charging Session and Kempower Station Session:
+
+> energy (kWh) = (end charge % − start charge %) ÷ 100 × battery capacity (100 kWh)
+
+In Charging Session, duration and cost follow from the energy.
+
+**Example (from a run):** `CHG-0001` starts at 19.7% and ends at 64.5%.  
+(64.5 − 19.7) ÷ 100 × 100 kWh = 44.8 kWh, and the record shows 44.8 kWh.  
+A simple case: 30% to 60% is 30% of 100 kWh, so 30 kWh, not 70 kWh.
+
 **Verified:** In our check of 5,000 generated charging sessions, the energy matched the charge change in every row (to rounding).
 
 ### 6. Battery current did not match the vehicle status
-**Problem:** Current and status were chosen separately, so a "Charging" record could have a positive (discharging) current.
-What it means: The battery data has two linked fields:
-•	Status: what the car is doing (Charging, Driving, Idle, Standby)
-•	Current (amps): the flow of electricity in or out of the battery
-Status and current were picked separately. So a record could say "Charging" but show a current as if the car were driving. That doesn't make sense.
-The fix: We now pick the status first, then choose a current that fits it:
-Status	Current range	Meaning
-Charging	−200 to −5 A	electricity flows into the battery
-Driving	5 to 200 A	electricity flows out of the battery
-Idle or Standby	−2 to 2 A	almost nothing flows
-Important detail: Charging uses negative numbers. That is our own convention. Some systems do it the other way round, and there is no single standard. Say this if asked, so nobody thinks we claim it's the official rule.
 
-**Fix:** The status is chosen first, then the current: Charging −200 to −5 A, Driving 5 to 200 A, Idle or Standby −2 to 2 A. Negative current for charging is our convention, not a standard.
+**Problem:** Current and status were chosen separately, so a "Charging" record could have a positive (discharging) current.
+
+**Fix:** The status is chosen first, then a current that fits it:
+
+| Status | Allowed current | Meaning |
+|---|---|---|
+| Charging | −200 to −5 A | electricity flows into the battery |
+| Driving | 5 to 200 A | electricity flows out of the battery |
+| Idle or Standby | −2 to 2 A | almost nothing flows |
+
+**Example (one run of 40 battery records):** Charging rows ranged from −168.9 to −5.7 A, Driving rows from 8.9 to 166.5 A, Idle rows from −2.0 to 1.9 A and Standby rows from −1.9 to 1.2 A. No row was outside its range.
+
+Negative current for charging is our convention, not a standard. Some systems use the opposite sign.
 
 ### 7. Vehicle specifications
+
 **Problem:** The generator used Tesla Model 3 numbers.
+
 **Fix:** The vehicle is now the Polestar 4. Values taken from the Polestar 4 specifications page on polestar.com (as cited in the code): battery 100 kWh, top speed 200 km/h, maximum torque 686 Nm (dual motor), maximum DC charging 200 kW, AC charging 11 kW, consumption 17.8 to 21.6 kWh/100 km (WLTP). Charging, battery and trip data all use these values.
 
 ### 8. Manual entry accepted bad input
-**Problem:** `nan` and `inf` passed validation (every comparison with `nan` is false), and the form pre-filled from the last row, so saving it unchanged created a duplicate ID.
-**Fix:** `nan` and `inf` are rejected with a clear error, and the form assigns the next free ID.
+
+**Problem 1:** `nan` ("not a number") and `inf` (infinity) passed validation. The check asks "is the value too small or too big?", and for `nan` both answers are "no", so it was accepted.
+
+**Fix:** The program now first checks that the value is a real, finite number.
+
+**Example (from the code):**
+
+| Typed | Result |
+|---|---|
+| `45.3` | accepted |
+| `nan` | error: must be a finite number |
+| `inf` | error: must be a finite number |
+| `-inf` | error: must be a finite number |
+| `abc` | error: must be a number |
+
+**Problem 2:** The form was pre-filled with the last row, so saving it unchanged created a second record with the same ID (for example two `KMP-00010`).
+
+**Fix:** The form now assigns the next free ID (`KMP-00011`).
 
 ### 9. Statistics were hard to read
-**Problem:** Values showed as `1.5e+05` and `45` instead of `150,000` and `45.3`.
-The problem: Numbers were shown in raw computer style.
-•	Example: 150000 showed as 1.5e+05, and 45.3 showed as 45. A reader has to decode the first one, and the second loses information.
-The fix: We made simple display rules:
-Size of number	How it is shown	Example
-1,000 and above	thousands separator, no decimals	150,000
-100 to 999	one decimal	355.7
-below 100	up to 2 decimals, no trailing zeros	45.3
 
-**Fix:** 1,000 and above: thousands separator, no decimals. 100 to 999: one decimal. Below 100: up to two decimals, trailing zeros removed.
+**Problem:** Values showed as `1.5e+05` and `45` instead of `150,000` and `45.3`.
+
+**Fix:** Simple display rules:
+
+| Size of number | How it is shown | Example |
+|---|---|---|
+| 1,000 and above | thousands separator, no decimals | 150000 shows as `150,000` |
+| 100 to 999 | one decimal | 355.7 shows as `355.7` |
+| below 100 | up to two decimals, trailing zeros removed | 45.3 shows as `45.3`, 45.0 shows as `45` |
 
 ### 10. Online map (version 2.6.0)
+
 **Problem:** The schematic map is a simplified outline, not a real map.
+
 **What we researched:** We compared Google Maps with a lighter option.
 
 | | Google Maps | tkintermapview with OpenStreetMap |
@@ -162,7 +229,7 @@ below 100	up to 2 decimals, no trailing zeros	45.3
 **Decision:** We chose `tkintermapview` with OpenStreetMap. It adds a real map without a key or billing and keeps the offline Schematic tab as a fallback.
 
 ### 11. Housekeeping
-The version number now follows `__version__` everywhere (file header, SQL export header), an unused variable was removed and a misleading map comment was corrected.
+Small cleanup, no new feature. The version number is now defined once (`__version__ = "2.6.0"`) and used in the window title, the footer, the start-up log and the SQL export header. An unused variable was removed and a misleading map comment was corrected.
 
 ## Known limitations
 - **Trip energy can exceed the battery.** Distance is random up to 600 km and energy is distance × consumption, so a trip can need up to about 130 kWh. About 15% of trips need more than the 100 kWh battery holds.
@@ -176,6 +243,7 @@ The version number now follows `__version__` everywhere (file header, SQL export
 - **The Online map needs internet** and the `tkintermapview` package.
 - **No automated tests yet.** All checks so far were done by hand.
 - **Not yet tested:** the full window with 10,000 records (table fill time, map zoom and pan, all four exports).
+
 ## Future improvements
 - Merge the physics-based powertrain version: motor RPM from speed using wheel size and gear ratio (RPM = speed ÷ wheel circumference × gear ratio) and torque from a motor torque curve instead of random numbers.
 - Limit trip distance so trip energy never exceeds the battery, and tie it to the start and end points.
@@ -186,3 +254,11 @@ The version number now follows `__version__` everywhere (file header, SQL export
 - Add automated tests for the generators and validators.
 - Generate per-vehicle time series with continuously changing charge, speed and position.
 
+## References
+- Polestar 4 specifications: polestar.com, Polestar 4 SUV specifications page (cited in the source code)
+- OpenStreetMap: https://www.openstreetmap.org
+- OpenStreetMap tile usage policy: https://operations.osmfoundation.org/policies/tiles/
+- TkinterMapView (`tkintermapview`): https://github.com/TomSchimansky/TkinterMapView
+- Google Maps Platform Terms of Service: https://cloud.google.com/maps-platform/terms
+- Python `tkinter`: https://docs.python.org/3/library/tkinter.html
+- Python `threading` and `queue` (used for background generation): https://docs.python.org/3/library/threading.html
